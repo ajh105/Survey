@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Participant Background Questions</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1d2430;
+    --muted: #6b7280;
+    --border: #dfe3e8;
+    --accent: #2f5bea;
+    --accent-soft: #eaf0ff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 32px 16px;
+    line-height: 1.5;
+  }
+  .card {
+    width: 100%;
+    max-width: 560px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px 28px;
+    box-shadow: 0 4px 20px rgba(20, 30, 50, 0.05);
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 8px; }
+  h2 { font-size: 1.25rem; margin: 0 0 20px; line-height: 1.35; }
+  p { margin: 0 0 16px; color: var(--muted); }
+
+  .progress-wrap { margin-bottom: 24px; }
+  .progress-label { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .progress { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-bar { height: 100%; width: 0; background: var(--accent); transition: width 0.25s ease; }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--text);
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .option:hover { border-color: var(--accent); }
+  .option:focus-visible { outline: 3px solid var(--accent-soft); border-color: var(--accent); }
+  .option.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .key {
+    flex: none;
+    width: 26px; height: 26px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 600;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    background: var(--bg);
+  }
+  .option.selected .key { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; gap: 12px; }
+  .btn {
+    font: inherit;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 12px 20px;
+    cursor: pointer;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.link { border: none; background: none; color: var(--accent); padding: 0; font-weight: 500; }
+
+  label.field { display: block; font-weight: 600; margin: 8px 0 6px; }
+  input[type="text"] {
+    width: 100%;
+    font: inherit;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  .hint { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+
+  .review { list-style: none; padding: 0; margin: 0 0 8px; }
+  .review li {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .review li:last-child { border-bottom: none; }
+  .review .q { font-size: 0.9rem; color: var(--muted); }
+  .review .a { font-weight: 600; }
+
+  .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .actions .btn { width: 100%; }
+  .toast { text-align: center; font-size: 0.9rem; color: #15803d; min-height: 1.4em; margin-top: 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main class="card" id="app" aria-live="polite"></main>
+
+<script>
+const SURVEY_TITLE = "Participant Background Questions";
+const INTRO = "Before we begin, I have a few quick questions about your shopping experience. There are no right or wrong answers.";
+
+const QUESTIONS = [
+  { q: "What age range are you in?",
+    options: ["Under 18", "18–24", "25–34", "35–44", "45 or older"] },
+  { q: "How often do you shop online?",
+    options: ["Weekly or more", "A few times a month", "About once a month", "Less than once a month", "Rarely or never"] },
+  { q: "How often do you buy clothing online?",
+    options: ["Frequently", "Occasionally", "Rarely", "Never"] },
+  { q: "Have you ever purchased jeans or pants online?",
+    options: ["Yes", "No"] },
+  { q: "Have you ever ordered something online for pickup at a physical store?",
+    options: ["Yes, several times", "Yes, once or twice", "No"] },
+  { q: "When shopping for clothes online, how comfortable are you choosing sizes and lengths without trying them on?",
+    options: ["Very comfortable", "Somewhat comfortable", "Not very comfortable"] },
+  { q: "Have you seen or used my American Eagle redesign prototype before?",
+    options: ["Yes", "No"] },
+];
+
+const STORAGE_KEY = "survey-progress-v1";
+const app = document.getElementById("app");
+
+let state = loadState() || { step: "intro", index: 0, name: "", answers: Array(QUESTIONS.length).fill(null) };
+
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function render() {
+  saveState();
+  if (state.step === "intro") renderIntro();
+  else if (state.step === "question") renderQuestion();
+  else if (state.step === "review") renderReview();
+  else renderDone();
+}
+
+function renderIntro() {
+  app.innerHTML = `
+    <h1>${SURVEY_TITLE}</h1>
+    <p>${INTRO}</p>
+    <p>${QUESTIONS.length} multiple-choice questions · about 1 minute</p>
+    <label class="field" for="name">Your name or participant ID <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+    <input type="text" id="name" autocomplete="off" value="${escapeHtml(state.name)}">
+    <div class="nav" style="justify-content:flex-end">
+      <button class="btn primary" id="start">Start</button>
+    </div>`;
+  const input = document.getElementById("name");
+  const start = () => { state.name = input.value.trim(); state.step = "question"; render(); };
+  document.getElementById("start").onclick = start;
+  input.addEventListener("keydown", e => { if (e.key === "Enter") start(); });
+}
+
+function renderQuestion() {
+  const i = state.index;
+  const item = QUESTIONS[i];
+  const pct = Math.round((i / QUESTIONS.length) * 100);
+  app.innerHTML = `
+    <div class="progress-wrap">
+      <div class="progress-label">Question ${i + 1} of ${QUESTIONS.length}</div>
+      <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
+    </div>
+    <h2>${escapeHtml(item.q)}</h2>
+    <div class="options" role="radiogroup" aria-label="${escapeHtml(item.q)}">
+      ${item.options.map((opt, k) => `
+        <button class="option ${state.answers[i] === opt ? "selected" : ""}" role="radio"
+                aria-checked="${state.answers[i] === opt}" data-opt="${escapeHtml(opt)}">
+          <span class="key">${k + 1}</span><span>${escapeHtml(opt)}</span>
+        </button>`).join("")}
+    </div>
+    <div class="nav">
+      <button class="btn" id="back">Back</button>
+      <button class="btn primary" id="next" ${state.answers[i] ? "" : "disabled"}>
+        ${i === QUESTIONS.length - 1 ? "Review answers" : "Next"}
+      </button>
+    </div>`;
+
+  app.querySelectorAll(".option").forEach(btn => {
+    btn.onclick = () => choose(btn.dataset.opt);
+  });
+  document.getElementById("back").onclick = goBack;
+  document.getElementById("next").onclick = goNext;
+}
+
+let advanceTimer = null;
+function choose(opt) {
+  state.answers[state.index] = opt;
+  render();
+  // Auto-advance after a short pause so the selection is visible.
+  clearTimeout(advanceTimer);
+  advanceTimer = setTimeout(goNext, 280);
+}
+function goNext() {
+  clearTimeout(advanceTimer);
+  if (state.step !== "question" || !state.answers[state.index]) return;
+  if (state.index < QUESTIONS.length - 1) state.index++;
+  else state.step = "review";
+  render();
+}
+function goBack() {
+  clearTimeout(advanceTimer);
+  if (state.index > 0) state.index--;
+  else state.step = "intro";
+  render();
+}
+
+function renderReview() {
+  app.innerHTML = `
+    <div class="progress-wrap">
+      <div class="progress-label">All questions answered</div>
+      <div class="progress"><div class="progress-bar" style="width:100%"></div></div>
+    </div>
+    <h2>Review your answers</h2>
+    <ul class="review">
+      ${QUESTIONS.map((item, i) => `
+        <li>
+          <div><div class="q">${i + 1}. ${escapeHtml(item.q)}</div><div class="a">${escapeHtml(state.answers[i])}</div></div>
+          <button class="btn link" data-edit="${i}">Edit</button>
+        </li>`).join("")}
+    </ul>
+    <div class="nav" style="justify-content:flex-end">
+      <button class="btn primary" id="finish">Finish</button>
+    </div>`;
+  app.querySelectorAll("[data-edit]").forEach(btn => {
+    btn.onclick = () => { state.index = Number(btn.dataset.edit); state.step = "question"; render(); };
+  });
+  document.getElementById("finish").onclick = () => { state.step = "done"; state.finishedAt = new Date().toISOString(); render(); };
+}
+
+function buildText() {
+  const when = new Date(state.finishedAt || Date.now());
+  const lines = [
+    SURVEY_TITLE,
+    "=".repeat(SURVEY_TITLE.length),
+    `Participant: ${state.name || "(not given)"}`,
+    `Completed: ${when.toLocaleString()}`,
+    "",
+  ];
+  QUESTIONS.forEach((item, i) => {
+    lines.push(`${i + 1}. ${item.q}`);
+    lines.push(`   Answer: ${state.answers[i]}`);
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+
+function fileName() {
+  const who = (state.name || "participant").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "participant";
+  const d = new Date(state.finishedAt || Date.now());
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `survey-${who}-${stamp}.txt`;
+}
+
+function renderDone() {
+  app.innerHTML = `
+    <h1>Thank you!</h1>
+    <p>Your answers are ready. Please download the file or copy the text, then send it back to me.</p>
+    <div class="actions">
+      <button class="btn primary" id="download">Download answers (.txt)</button>
+      <button class="btn" id="copy">Copy answers to clipboard</button>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="nav">
+      <button class="btn link" id="edit">Change an answer</button>
+      <button class="btn link" id="restart">Start over</button>
+    </div>`;
+
+  document.getElementById("download").onclick = () => {
+    const blob = new Blob([buildText()], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("Downloaded " + fileName());
+  };
+  document.getElementById("copy").onclick = async () => {
+    const text = buildText();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    toast("Copied! Paste it into a message to send it back.");
+  };
+  document.getElementById("edit").onclick = () => { state.step = "review"; render(); };
+  document.getElementById("restart").onclick = () => {
+    if (!confirm("Clear all answers and start over?")) return;
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    state = { step: "intro", index: 0, name: "", answers: Array(QUESTIONS.length).fill(null) };
+    render();
+  };
+}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  if (t) t.textContent = msg;
+}
+
+// Keyboard shortcuts on question screens: 1–9 pick an option, Enter goes next, Backspace/← goes back.
+document.addEventListener("keydown", e => {
+  if (state.step !== "question" || e.target.tagName === "INPUT") return;
+  const opts = QUESTIONS[state.index].options;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= opts.length) choose(opts[n - 1]);
+  else if (e.key === "Enter" && e.target.tagName !== "BUTTON") goNext();
+  else if (e.key === "ArrowLeft") goBack();
+});
+
+render();
+</script>
+</body>
+</html>
